@@ -1,0 +1,10 @@
+string "WPCK"
+
+u32 file count
+
+file count [
+	u16 file name
+	u32 length {
+		webp
+	}
+]

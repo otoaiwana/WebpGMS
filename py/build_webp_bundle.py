@@ -32,7 +32,7 @@ def build_assets(webplist: list[tuple[str, Path]], output_path: Path) -> None:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("input_dir", nargs="?", type=Path, default=Path("."), help="directory for webp files (default = the current folder)")
-    parser.add_argument("output", nargs="?", type=Path,default=Path("assets"),help="output path (default = assets file in the current folder)")
+    parser.add_argument("output", nargs="?", type=Path, default=Path("assets"), help="output path (default = assets file in the current folder)")
     args = parser.parse_args()
     if not args.input_dir.is_dir():
         sys.exit(f"{args.input_dir} is not a directory")
