@@ -1,0 +1,11 @@
+/.vs
+/x64
+/webpgms/x64
+/vcpkg_installed
+/webpgms/Release
+/Release
+/py/gui.dist
+/py/gui.onefile-build
+/py/gui.build
+py/gui.exe
+/py/__pycache__

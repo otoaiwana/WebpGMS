@@ -1,0 +1,176 @@
+#ifndef WEBPGMS
+#define WEBPGMS
+#define GMexport extern "C" __declspec (dllexport)
+#define GMS_true 1
+#define GMS_false 0
+
+#include <webp/decode.h>
+#include <unordered_map>
+#include <fstream>
+#include <windows.h>
+#include <string>
+using namespace std;
+wstring c_path;
+string CHANTARGET = "";
+
+struct uwbp
+{
+    unsigned char* pixels;
+    int width;
+    int height;
+};
+static unordered_map<string, uwbp> imgmap;
+
+wstring utf8ToWide(const char* str) {
+    int len = MultiByteToWideChar(CP_UTF8, 0, str, -1, NULL, 0);
+    if (len <= 0)
+        return wstring();
+    wstring strwide(len, 0);
+    MultiByteToWideChar(CP_UTF8, 0, str, -1, &strwide[0], len);
+    strwide.pop_back();
+    return strwide;
+}
+
+GMexport double webp_load(char* fname, double cache_load)
+{
+    wstring wpath = utf8ToWide(fname);
+    ofstream apnd;
+    if (cache_load)
+        apnd.open(c_path + L"map", ios::app);
+    ifstream file(wpath, ios::binary);
+    if (!file.is_open())
+        return GMS_false;
+    char filesign[4];
+    if (!file.read(filesign, 4))
+        return GMS_false;
+    if (memcmp(filesign, "WPCK", 4) != 0)
+        return GMS_false;
+    uint32_t count = 0;
+    if (!file.read((char*)&count, 4))
+        return GMS_false;
+    int loaded = 0;
+    for (uint32_t i = 0; i < count; i++)
+    {
+        uint16_t name_len = 0;
+        if (!file.read((char*)&name_len, 2))
+            break;
+        string name(name_len, '\0');
+        if (name_len > 0 && !file.read(&name[0], name_len))
+            break;
+        uint32_t data_len = 0;
+        if (!file.read((char*)&data_len, 4))
+            break;
+        vector<unsigned char> data(data_len);
+        if (data_len > 0 && !file.read((char*)data.data(), data_len))
+            break;
+        int w = 0, h = 0;
+        unsigned char* pixels = (CHANTARGET == "RGBA") ? WebPDecodeRGBA(data.data(), data.size(), &w, &h) : WebPDecodeBGRA(data.data(), data.size(), &w, &h);
+        if (!pixels)
+            continue;
+        if (cache_load)
+        {
+            CreateDirectoryW((c_path + L"/cache").c_str(), NULL);
+            wstring wstr(name.begin(), name.end());
+            wstring dname = c_path + L"/cache/" + wstr;
+            ofstream MyFile(dname, ios::binary);
+            MyFile.write(reinterpret_cast<const char*>(pixels), w * h * 4);
+            MyFile.close();
+            apnd << name + "," + to_string(w) + "," + to_string(h) + "\n"; //append CSV
+            WebPFree(pixels);
+            continue;
+        }
+        uwbp img;
+        img.pixels = pixels;
+        img.width = w;
+        img.height = h;
+        imgmap[name] = img;
+        loaded++;
+    }
+    apnd.close();
+    return (double)loaded;
+}
+
+GMexport double webp_get_width(char* name)
+{
+    auto item = imgmap.find(string(name));
+    if (item == imgmap.end())
+        return GMS_false;
+    return item->second.width;
+}
+
+GMexport double webp_get_height(char* name)
+{
+    auto item = imgmap.find(string(name));
+    if (item == imgmap.end())
+        return GMS_false;
+    return item->second.height;
+}
+
+GMexport double webp_copy_to_buffer(char* name, char* buffer_address)
+{
+    auto item = imgmap.find(string(name));
+    if (item == imgmap.end())
+        return GMS_false;
+    uwbp& img = item->second;
+    size_t pixelCount = (size_t)img.width * (size_t)img.height;
+    unsigned char* dest = (unsigned char*)buffer_address;
+    memcpy(dest, img.pixels, pixelCount * 4);
+    return GMS_true;
+}
+
+GMexport double webp_place_buffer(char* fname, char* buffer_address)
+{
+    wstring wpath = utf8ToWide(fname);
+    ifstream file(wpath, ios::binary);
+    if (!file.is_open())
+        return GMS_false;
+    file.seekg(0, ios::end);
+    streamsize file_size = file.tellg();
+    file.seekg(0, ios::beg);
+    file.read(buffer_address, file_size);
+    if (file.gcount() != file_size)
+        return GMS_false;
+    return GMS_true;
+}
+
+GMexport double webp_free(char* name)
+{
+    auto item = imgmap.find(string(name));
+    if (item == imgmap.end())
+        return GMS_false;
+    WebPFree(item->second.pixels);
+    imgmap.erase(item);
+    return GMS_true;
+}
+
+GMexport double webp_assign_dir(char* dpath)
+{
+    c_path = utf8ToWide(dpath);
+    return GMS_true;
+}
+
+GMexport double webp_free_all()
+{
+    for (auto& item : imgmap)
+    {
+        if (item.second.pixels)
+            WebPFree(item.second.pixels);
+    }
+    imgmap.clear();
+    return GMS_true;
+}
+
+//init
+GMexport void webp_initBGRA()
+{
+    CHANTARGET = "BGRA";
+}
+
+GMexport void webp_initRGBA()
+{
+    CHANTARGET = "RGBA";
+}
+
+//async (TODO)
+
+#endif
