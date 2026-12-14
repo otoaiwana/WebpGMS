@@ -37,7 +37,7 @@ GMexport double webp_load(char* fname, double cache_load) //decodes webp data to
 {
     wstring wpath = utf8ToWide(fname);
     ofstream apnd;
-    if (cache_load)
+    if (cache_load) //a CSV file is written for mapping the display dimensions for each file
         apnd.open(c_path + L"map", ios::app);
     ifstream file(wpath, ios::binary);
     if (!file.is_open())
