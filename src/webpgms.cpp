@@ -16,12 +16,14 @@ string CHANTARGET = "";
 struct uwbp
 {
     unsigned char* pixels;
+    vector<unsigned char> data;
     int width;
     int height;
 };
 static unordered_map<string, uwbp> imgmap;
 
-wstring utf8ToWide(const char* str) {
+
+wstring utf8ToWide(const char* str) { //allow non-ascii characters in the directory
     int len = MultiByteToWideChar(CP_UTF8, 0, str, -1, NULL, 0);
     if (len <= 0)
         return wstring();
@@ -31,7 +33,7 @@ wstring utf8ToWide(const char* str) {
     return strwide;
 }
 
-GMexport double webp_load(char* fname, double cache_load)
+GMexport double webp_load(char* fname, double cache_load) //decodes webp data to store on RAM or on a cache directory for decoded files
 {
     wstring wpath = utf8ToWide(fname);
     ofstream apnd;
@@ -67,7 +69,7 @@ GMexport double webp_load(char* fname, double cache_load)
         unsigned char* pixels = (CHANTARGET == "RGBA") ? WebPDecodeRGBA(data.data(), data.size(), &w, &h) : WebPDecodeBGRA(data.data(), data.size(), &w, &h);
         if (!pixels)
             continue;
-        if (cache_load)
+        if (cache_load) //writes decoded data to a cache directory with a custom path to be assigned in GML (preferably appdata local)
         {
             CreateDirectoryW((c_path + L"/cache").c_str(), NULL);
             wstring wstr(name.begin(), name.end());
@@ -90,6 +92,70 @@ GMexport double webp_load(char* fname, double cache_load)
     return (double)loaded;
 }
 
+GMexport double bundle_load(char* fname) //loads a bundle file to RAM for decoding webp data synchronously
+{
+    wstring wpath = utf8ToWide(fname);
+    ifstream file(wpath, ios::binary);
+    if (!file.is_open())
+        return GMS_false;
+    char filesign[4];
+    if (!file.read(filesign, 4))
+        return GMS_false;
+    if (memcmp(filesign, "WPCK", 4) != 0)
+        return GMS_false;
+    uint32_t count = 0;
+    if (!file.read((char*)&count, 4))
+        return GMS_false;
+    int loaded = 0;
+    for (uint32_t i = 0; i < count; i++)
+    {
+        uint16_t name_len = 0;
+        if (!file.read((char*)&name_len, 2))
+            break;
+        string name(name_len, '\0');
+        if (name_len > 0 && !file.read(&name[0], name_len))
+            break;
+        uint32_t data_len = 0;
+        if (!file.read((char*)&data_len, 4))
+            break;
+        vector<unsigned char> data(data_len);
+        if (data_len > 0 && !file.read((char*)data.data(), data_len))
+            break;
+        int w = 0, h = 0;
+        if (!WebPGetInfo(data.data(), data.size(), &w, &h))
+            continue;
+        uwbp img;
+        img.data = move(data);
+        img.width = w;
+        img.height = h;
+        imgmap[name] = move(img);
+        loaded++;
+    }
+    return (double)loaded;
+}
+
+GMexport double webp_decode(char* name, char* buffer_address) //decodes to a buffer set in GML
+{
+    auto item = imgmap.find(string(name));
+    if (item == imgmap.end())
+        return GMS_false;
+    WebPDecoderConfig config;
+    if (!WebPInitDecoderConfig(&config)) {
+        return GMS_false;
+    }
+    config.options.use_threads = 1;
+    config.output.colorspace = (CHANTARGET == "RGBA") ? MODE_RGBA : MODE_BGRA;
+    VP8StatusCode status = WebPDecode(item->second.data.data(), item->second.data.size(), &config);
+    if (status != VP8_STATUS_OK) {
+        return GMS_false;
+    }
+    if (buffer_address) {
+        memcpy(buffer_address, config.output.u.RGBA.rgba, config.output.u.RGBA.size);
+    }
+    WebPFreeDecBuffer(&config.output);
+    return GMS_true;
+}
+
 GMexport double webp_get_width(char* name)
 {
     auto item = imgmap.find(string(name));
@@ -106,7 +172,7 @@ GMexport double webp_get_height(char* name)
     return item->second.height;
 }
 
-GMexport double webp_copy_to_buffer(char* name, char* buffer_address)
+GMexport double webp_copy_to_buffer(char* name, char* buffer_address) //copies decoded data to a buffer set in GML
 {
     auto item = imgmap.find(string(name));
     if (item == imgmap.end())
@@ -118,7 +184,7 @@ GMexport double webp_copy_to_buffer(char* name, char* buffer_address)
     return GMS_true;
 }
 
-GMexport double webp_place_buffer(char* fname, char* buffer_address)
+GMexport double webp_place_buffer(char* fname, char* buffer_address) //copies a cached file to a buffer set in GML
 {
     wstring wpath = utf8ToWide(fname);
     ifstream file(wpath, ios::binary);
@@ -161,6 +227,7 @@ GMexport double webp_free_all()
 }
 
 //init
+
 GMexport void webp_initBGRA()
 {
     CHANTARGET = "BGRA";
