@@ -3,7 +3,6 @@
 #define GMexport extern "C" __declspec (dllexport)
 #define GMS_true 1
 #define GMS_false 0
-
 #include <webp/decode.h>
 #include <unordered_map>
 #include <fstream>
@@ -21,7 +20,6 @@ struct uwbp
     int height;
 };
 static unordered_map<string, uwbp> imgmap;
-
 
 wstring utf8ToWide(const char* str) { //allow non-ascii characters in the directory
     int len = MultiByteToWideChar(CP_UTF8, 0, str, -1, NULL, 0);
@@ -69,7 +67,7 @@ GMexport double webp_load(char* fname, double cache_load) //decodes webp data to
         unsigned char* pixels = (CHANTARGET == "RGBA") ? WebPDecodeRGBA(data.data(), data.size(), &w, &h) : WebPDecodeBGRA(data.data(), data.size(), &w, &h);
         if (!pixels)
             continue;
-        if (cache_load) //writes decoded data to a cache directory with a custom path to be assigned in GML (preferably appdata local)
+        if (cache_load) //writes decoded data to a cache directory
         {
             CreateDirectoryW((c_path + L"/cache").c_str(), NULL);
             wstring wstr(name.begin(), name.end());
@@ -199,7 +197,7 @@ GMexport double webp_place_buffer(char* fname, char* buffer_address) //copies a 
     return GMS_true;
 }
 
-GMexport double webp_free(char* name)
+GMexport double webp_free(char* name) //free decoded data by filename
 {
     auto item = imgmap.find(string(name));
     if (item == imgmap.end())
@@ -209,7 +207,7 @@ GMexport double webp_free(char* name)
     return GMS_true;
 }
 
-GMexport double webp_assign_dir(char* dpath)
+GMexport double webp_assign_dir(char* dpath) //assigns a custom path for the cache folder in GML (preferably appdata local)
 {
     c_path = utf8ToWide(dpath);
     return GMS_true;
@@ -228,12 +226,12 @@ GMexport double webp_free_all()
 
 //init
 
-GMexport void webp_initBGRA()
+GMexport void webp_initBGRA() //for GMS1
 {
     CHANTARGET = "BGRA";
 }
 
-GMexport void webp_initRGBA()
+GMexport void webp_initRGBA() //for GMS2
 {
     CHANTARGET = "RGBA";
 }
