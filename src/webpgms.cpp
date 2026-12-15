@@ -14,8 +14,8 @@ string CHANTARGET = "";
 
 struct uwbp
 {
-    unsigned char* pixels;
-    vector<unsigned char> data;
+    unsigned char* pixels; //DECODE
+    vector<unsigned char> data; //BUNDLE
     int width;
     int height;
 };
@@ -90,7 +90,7 @@ GMexport double webp_load(char* fname, double cache_load) //decodes webp data to
     return (double)loaded;
 }
 
-GMexport double bundle_load(char* fname) //loads a bundle file to RAM for decoding webp data synchronously
+GMexport double bundle_load(char* fname) //loads a bundle file to RAM to later decode webp data synchronously
 {
     wstring wpath = utf8ToWide(fname);
     ifstream file(wpath, ios::binary);
@@ -132,6 +132,22 @@ GMexport double bundle_load(char* fname) //loads a bundle file to RAM for decodi
     return (double)loaded;
 }
 
+GMexport double webp_get_width(char* name) //can return width for decoded or bundled
+{
+    auto item = imgmap.find(string(name));
+    if (item == imgmap.end())
+        return GMS_false;
+    return item->second.width;
+}
+
+GMexport double webp_get_height(char* name) //can return height for decoded or bundled
+{
+    auto item = imgmap.find(string(name));
+    if (item == imgmap.end())
+        return GMS_false;
+    return item->second.height;
+}
+
 GMexport double webp_decode(char* name, char* buffer_address) //decodes to a buffer set in GML
 {
     auto item = imgmap.find(string(name));
@@ -147,27 +163,9 @@ GMexport double webp_decode(char* name, char* buffer_address) //decodes to a buf
     if (status != VP8_STATUS_OK) {
         return GMS_false;
     }
-    if (buffer_address) {
-        memcpy(buffer_address, config.output.u.RGBA.rgba, config.output.u.RGBA.size);
-    }
+    memcpy(buffer_address, config.output.u.RGBA.rgba, config.output.u.RGBA.size);
     WebPFreeDecBuffer(&config.output);
     return GMS_true;
-}
-
-GMexport double webp_get_width(char* name)
-{
-    auto item = imgmap.find(string(name));
-    if (item == imgmap.end())
-        return GMS_false;
-    return item->second.width;
-}
-
-GMexport double webp_get_height(char* name)
-{
-    auto item = imgmap.find(string(name));
-    if (item == imgmap.end())
-        return GMS_false;
-    return item->second.height;
 }
 
 GMexport double webp_copy_to_buffer(char* name, char* buffer_address) //copies decoded data to a buffer set in GML
@@ -207,12 +205,6 @@ GMexport double webp_free(char* name) //free decoded data by filename
     return GMS_true;
 }
 
-GMexport double webp_assign_dir(char* dpath) //assigns a custom path for the cache folder in GML (preferably appdata local)
-{
-    c_path = utf8ToWide(dpath);
-    return GMS_true;
-}
-
 GMexport double webp_free_all()
 {
     for (auto& item : imgmap)
@@ -221,6 +213,12 @@ GMexport double webp_free_all()
             WebPFree(item.second.pixels);
     }
     imgmap.clear();
+    return GMS_true;
+}
+
+GMexport double webp_assign_dir(char* dpath) //assigns a custom path for the cache folder in GML (preferably appdata local)
+{
+    c_path = utf8ToWide(dpath);
     return GMS_true;
 }
 
