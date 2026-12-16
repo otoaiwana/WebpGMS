@@ -1,0 +1,3 @@
+[submodule "buffer_set_surface_fix"]
+	path = buffer_set_surface_fix
+	url = https://github.com/YAL-GameMaker/buffer_set_surface_fix.git
